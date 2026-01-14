@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Polytunnel Control</title>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+<style>
+:root{
+  --bg:#0e0e0e;
+  --card:#1a1a1a;
+  --gold:#f5b400;
+}
+
+body{
+  margin:0;
+  font-family:Arial, sans-serif;
+  background:var(--bg);
+  color:white;
+}
+
+h2,h3{
+  text-align:center;
+  color:var(--gold);
+}
+
+.container{
+  padding:15px;
+  max-width:420px;
+  margin:auto;
+}
+
+.card{
+  background:var(--card);
+  border-radius:15px;
+  padding:15px;
+  margin-bottom:15px;
+}
+
+button{
+  width:100%;
+  padding:12px;
+  margin-top:10px;
+  background:var(--gold);
+  border:none;
+  border-radius:10px;
+  font-size:16px;
+  font-weight:bold;
+  cursor:pointer;
+}
+
+input{
+  width:100%;
+  padding:10px;
+  margin:8px 0;
+  border-radius:8px;
+  border:none;
+}
+
+.knob{
+  width:120px;
+  height:120px;
+  margin:10px auto;
+  border-radius:50%;
+  background:conic-gradient(var(--gold) 0deg, #333 0deg);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:22px;
+  font-weight:bold;
+  color:white;
+  text-shadow:0 0 6px #000;
+}
+
+.range{
+  width:100%;
+}
+
+.hidden{
+  display:none;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <!-- LOGIN -->
+  <div id="loginCard" class="card">
+    <h2>Polytunnel Login</h2>
+    <input id="email" type="email" placeholder="Email">
+    <input id="password" type="password" placeholder="Password">
+    <button onclick="login()">LOGIN</button>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="dashboard" class="hidden">
+
+    <h2>Smart Polytunnel</h2>
+
+    <!-- TEMPERATURE -->
+    <div class="card">
+      <h3>Temperature</h3>
+      <div id="tempKnob" class="knob">25°C</div>
+      <input class="range" type="range" min="10" max="40" value="25"
+        oninput="setTemp(this.value)">
+    </div>
+
+    <!-- HUMIDITY -->
+    <div class="card">
+      <h3>Humidity</h3>
+      <div id="humKnob" class="knob">60%</div>
+      <input class="range" type="range" min="30" max="90" value="60"
+        oninput="setHum(this.value)">
+    </div>
+
+    <!-- CONTROLS -->
+    <div class="card">
+      <h3>Controls</h3>
+
+      <button onclick="toggle('FERT_PUMP1')">FertilIZER PUMP 1</button>
+      <button onclick="toggle('FERT_PUMP2')">FERTILIZER PUMP 2</button>
+      <button onclick="toggle('LIGHT1')">LIGHT</button>
+      <button onclick="toggle('SPRINKLER')">SPRINKLER</button>
+
+      <button style="background:#444;margin-top:15px" onclick="logout()">LOGOUT</button>
+    </div>
+
+  </div>
+
+</div>
+
+<script>
+/* 🔥 FIREBASE CONFIG (USE YOUR OWN) */
+firebase.initializeApp({
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_PROJECT.firebaseapp.com",
+  databaseURL: "https://YOUR_PROJECT.firebaseio.com",
+  projectId: "YOUR_PROJECT"
+});
+
+const db = firebase.database();
+
+/* LOGIN */
+function login(){
+  firebase.auth().signInWithEmailAndPassword(
+    email.value, password.value
+  ).catch(e=>alert(e.message));
+}
+
+firebase.auth().onAuthStateChanged(user=>{
+  if(user){
+    loginCard.classList.add("hidden");
+    dashboard.classList.remove("hidden");
+  }
+});
+
+/* LOGOUT */
+function logout(){
+  firebase.auth().signOut();
+  location.reload();
+}
+
+/* KNOBS */
+function setTemp(v){
+  tempKnob.innerText = v+"°C";
+  updateKnob(tempKnob,v,40);
+  db.ref("TEMP_SET").set(Number(v));
+  autoSprinkler();
+}
+
+function setHum(v){
+  humKnob.innerText = v+"%";
+  updateKnob(humKnob,v,100);
+  db.ref("HUM_SET").set(Number(v));
+  autoSprinkler();
+}
+
+function updateKnob(el,val,max){
+  let deg = (val/max)*360;
+  el.style.background =
+    `conic-gradient(var(--gold) ${deg}deg, #333 ${deg}deg)`;
+}
+
+/* ON / OFF BUTTONS */
+function toggle(path){
+  const ref = db.ref(path);
+  ref.get().then(s=>{
+    ref.set(!s.val());
+  });
+}
+
+/* AUTO SPRINKLER */
+function autoSprinkler(){
+  const t = Number(tempKnob.innerText.replace("°C",""));
+  const h = Number(humKnob.innerText.replace("%",""));
+
+  if(t>=24 && t<=28 && h>=55 && h<=70){
+    db.ref("SPRINKLER").set(true);
+  }else{
+    db.ref("SPRINKLER").set(false);
+  }
+}
+</script>
+
+</body>
+</html>
